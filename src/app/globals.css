@@ -1,0 +1,4 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#f7f9f7;color:#17211d;font-family:Arial,Helvetica,sans-serif;font-size:14px}button,input,textarea,select{font:inherit}button{cursor:pointer}a{color:inherit;text-decoration:none}.grid-dots{background-image:radial-gradient(#d9e1dc 1px,transparent 1px);background-size:18px 18px}.flow-node{border:1px solid #e5eae6;border-radius:14px;background:#fff;padding:14px;min-width:190px;box-shadow:0 6px 20px rgba(23,33,29,.07)}.react-flow__handle{width:9px;height:9px;background:#197a59;border:2px solid #fff}.react-flow__controls{border:1px solid #e7ebe8!important;border-radius:10px!important;overflow:hidden;box-shadow:0 5px 15px #17211d12!important}.react-flow__controls-button{border-bottom:1px solid #e7ebe8!important}
