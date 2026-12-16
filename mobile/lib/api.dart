@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive/hive.dart';
 
@@ -72,6 +73,24 @@ class StudioApi {
 
   Future<Map<String, dynamic>> getJob(String id) async =>
       Map<String, dynamic>.from((await dio.get('/v1/jobs/$id')).data);
+
+  Future<Map<String, dynamic>> chat(String message) async =>
+      Map<String, dynamic>.from((await dio.post('/v1/chat', data: {
+        'message': message,
+        'locale': 'ar',
+      })).data);
+
+  Future<Uint8List> generateImage({
+    required String prompt,
+    required String aspectRatio,
+  }) async {
+    final response = await dio.post<List<int>>(
+      '/v1/images/generate',
+      data: {'prompt': prompt, 'aspect_ratio': aspectRatio},
+      options: Options(responseType: ResponseType.bytes),
+    );
+    return Uint8List.fromList(response.data ?? const <int>[]);
+  }
 
   String videoUrl(String id) => '${dio.options.baseUrl}/v1/videos/$id';
 }

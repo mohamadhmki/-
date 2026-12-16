@@ -33,6 +33,16 @@ class GenerateRequest(BaseModel):
         return self
 
 
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+    locale: str = "ar"
+
+
+class ImageRequest(BaseModel):
+    prompt: str = Field(min_length=1, max_length=4000)
+    aspect_ratio: Literal["16:9", "9:16", "1:1"] = "1:1"
+
+
 class ProjectCreate(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     description: str = Field(default="", max_length=2000)

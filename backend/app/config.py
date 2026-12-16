@@ -18,15 +18,8 @@ class Settings(BaseSettings):
     public_base_url: str = "http://localhost:8000"
     cors_origins: str = "*"
     webhook_allowed_hosts: str = ""
-    generation_provider: str = "mock"
-    tts_provider: str = "mock"
-    runway_api_key: str = ""
-    pika_api_key: str = ""
-    luma_api_key: str = ""
-    elevenlabs_api_key: str = ""
-    azure_speech_key: str = ""
-    google_application_credentials: str = ""
-    hf_token: str = ""
+    generation_provider: str = "local"
+    tts_provider: str = "local"
     jwt_access_token_minutes: int = 60
     rate_limit_per_minute: int = 60
     max_upload_mb: int = 100

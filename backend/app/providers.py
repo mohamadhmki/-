@@ -8,9 +8,6 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from app.config import settings
-
-
 class ProviderError(RuntimeError):
     pass
 
@@ -75,6 +72,56 @@ class MockVideoProvider:
         still.unlink(missing_ok=True)
         if result.returncode:
             raise ProviderError(f"FFmpeg render failed: {result.stderr[-1000:]}")
+
+
+class LocalImageProvider:
+    name = "local"
+
+    async def render(self, prompt: str, aspect_ratio: str, output: Path) -> None:
+        dimensions = {"16:9": (1280, 720), "9:16": (720, 1280), "1:1": (1024, 1024)}
+        width, height = dimensions[aspect_ratio]
+        seed = sum((index + 1) * ord(char) for index, char in enumerate(prompt))
+        palette = [
+            ((12, 30, 66), (64, 115, 158)),
+            ((35, 20, 60), (154, 90, 180)),
+            ((20, 55, 45), (76, 145, 118)),
+        ]
+        start, end = palette[seed % len(palette)]
+        image = Image.new("RGB", (width, height))
+        pixels = image.load()
+        for y in range(height):
+            for x in range(width):
+                blend_x = x / max(width - 1, 1)
+                blend_y = y / max(height - 1, 1)
+                blend = (blend_x * 0.6 + blend_y * 0.4)
+                pixels[x, y] = tuple(int(start[i] + (end[i] - start[i]) * blend) for i in range(3))
+        draw = ImageDraw.Draw(image)
+        try:
+            body_font = ImageFont.truetype(
+                "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", max(22, width // 30)
+            )
+        except OSError:
+            body_font = ImageFont.load_default()
+        words = prompt.strip().split()
+        lines, current = [], ""
+        for word in words:
+            trial = f"{current} {word}".strip()
+            if draw.textbbox((0, 0), trial, body_font)[2] > width - 160 and current:
+                lines.append(current)
+                current = word
+            else:
+                current = trial
+        if current:
+            lines.append(current)
+        draw.ellipse((width * 0.72, height * 0.08, width * 0.98, height * 0.34),
+                     fill=(255, 255, 255, 70))
+        y = (height - len(lines) * max(36, height // 20)) // 2
+        for line in lines[:8]:
+            draw.text((80, y), line, font=body_font, fill=(255, 255, 255),
+                      stroke_width=2, stroke_fill=(0, 0, 0, 140))
+            y += max(36, height // 20)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        await asyncio.to_thread(image.save, output, "PNG")
 
 
 async def edit_video_files(inputs: list[Path], output: Path, operations: list[str],
@@ -181,16 +228,12 @@ class MockTTSProvider:
 
 
 def get_video_provider():
-    if settings.generation_provider == "mock":
-        return MockVideoProvider()
-    key_setting = {"runway": settings.runway_api_key, "pika": settings.pika_api_key,
-                   "luma": settings.luma_api_key}.get(settings.generation_provider, "")
-    if not key_setting:
-        return MockVideoProvider()
-    raise ProviderError(f"Provider adapter '{settings.generation_provider}' is not installed")
+    return MockVideoProvider()
+
+
+def get_image_provider():
+    return LocalImageProvider()
 
 
 def get_tts_provider():
-    if settings.tts_provider == "mock" or not settings.elevenlabs_api_key:
-        return MockTTSProvider()
-    raise ProviderError(f"TTS provider adapter '{settings.tts_provider}' is not installed")
+    return MockTTSProvider()

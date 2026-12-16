@@ -22,9 +22,7 @@ LANGUAGES = [
 ]
 
 VOICES = [
-    {"id": "mock-neutral", "name": "Mock Neutral", "provider": "mock", "languages": ["*"], "gender": "neutral"},
-    {"id": "elevenlabs", "name": "ElevenLabs (configured)", "provider": "elevenlabs", "languages": ["*"], "gender": "varies"},
-    {"id": "azure-neural", "name": "Azure Neural (configured)", "provider": "azure", "languages": ["*"], "gender": "varies"},
+    {"id": "local-neutral", "name": "Local Neutral", "provider": "local", "languages": ["*"], "gender": "neutral"},
 ]
 
 TEMPLATES = [

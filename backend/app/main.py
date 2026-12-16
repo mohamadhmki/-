@@ -19,9 +19,11 @@ from app.config import settings
 from app.database import Base, engine, get_db
 from app.database import SessionLocal
 from app.models import Job, Project, Video, Webhook
-from app.providers import ModerationError, ProviderError, get_tts_provider, moderate_text
+from app.providers import (LocalImageProvider, ModerationError, ProviderError,
+                           get_tts_provider, moderate_text)
 from app.registry import LANGUAGES, TEMPLATES, VIDEO_KINDS, VOICES
-from app.schemas import EditRequest, GenerateRequest, ProjectCreate, TTSRequest, TranslateRequest
+from app.schemas import (ChatRequest, EditRequest, GenerateRequest, ImageRequest,
+                         ProjectCreate, TTSRequest, TranslateRequest)
 from app.tasks import generate_video, run_generation
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -60,6 +62,51 @@ async def rate_limit(request: Request, call_next):
 @app.get("/health")
 def health():
     return {"status": "ok", "provider": settings.generation_provider}
+
+
+@app.post("/v1/chat")
+def studio_chat(body: ChatRequest, _user=Depends(authenticate)):
+    try:
+        moderate_text(body.message)
+    except ModerationError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    text = body.message.casefold()
+    wants_image = any(word in text for word in ("image", "picture", "photo", "صورة", "رسمة", "صوره"))
+    wants_video = any(word in text for word in ("video", "clip", "movie", "فيديو", "فلم", "مقطع"))
+    if wants_image and not wants_video:
+        intent = "image"
+        reply = ("سأجهز لك هذه الصورة بالكامل داخل الخادم المحلي بدون خدمات خارجية."
+                 if body.locale.startswith("ar") else
+                 "I will create this image locally, without external API services.")
+    elif wants_video:
+        intent = "video"
+        reply = ("سأحوّل الوصف إلى مقطع فيديو داخل الخادم المحلي."
+                 if body.locale.startswith("ar") else
+                 "I will turn this description into a local video.")
+    else:
+        intent = "prompt"
+        reply = ("أنتج وصفاً إبداعياً وأضف نوعاً ومدة ونسبة عرض وإخراج محلي."
+                 if body.locale.startswith("ar") else
+                 "Describe the media type, duration, aspect ratio, and visual style you want.")
+    return {
+        "intent": intent,
+        "prompt": body.message,
+        "reply": reply,
+        "provider": "local",
+        "external_api": False,
+    }
+
+
+@app.post("/v1/images/generate")
+async def generate_image(body: ImageRequest, _user=Depends(authenticate)):
+    try:
+        moderate_text(body.prompt)
+        output = Path(settings.video_output_dir) / f"{uuid4()}.png"
+        await LocalImageProvider().render(body.prompt, body.aspect_ratio, output)
+    except (ModerationError, ProviderError) as exc:
+        raise HTTPException(400 if isinstance(exc, ModerationError) else 503, str(exc)) from exc
+    return FileResponse(output, media_type="image/png", filename="generated.png",
+                        headers={"X-Generation-Provider": "local"})
 
 
 @app.post("/v1/auth/token")

@@ -77,3 +77,18 @@ def test_mock_speech_endpoints_are_explicit():
         })
         assert translated.json()["text"] == "hello"
         assert "Mock translation" in translated.json()["warning"]
+
+
+def test_local_chat_and_image_generation():
+    with TestClient(app) as client:
+        chat = client.post("/v1/chat", json={"message": "أنشئ صورة لغروب الشمس", "locale": "ar"})
+        assert chat.status_code == 200
+        assert chat.json()["intent"] == "image"
+        assert chat.json()["external_api"] is False
+        image = client.post("/v1/images/generate", json={
+            "prompt": "A calm sunset over the ocean",
+            "aspect_ratio": "1:1",
+        })
+        assert image.status_code == 200
+        assert image.headers["content-type"] == "image/png"
+        assert image.content.startswith(b"\x89PNG")

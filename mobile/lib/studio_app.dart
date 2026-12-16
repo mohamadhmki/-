@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
@@ -38,7 +39,13 @@ class _StudioHomeState extends ConsumerState<StudioHome> {
   int _tab = 0;
   @override
   Widget build(BuildContext context) {
-    final pages = [const LoginPage(), const ProjectsPage(), const CreateVideoPage(), const SettingsPage()];
+    final pages = [
+      const ChatStudioPage(),
+      const LoginPage(),
+      const ProjectsPage(),
+      const CreateVideoPage(),
+      const SettingsPage(),
+    ];
     return Scaffold(
       appBar: AppBar(title: const Text('AI Video Studio')),
       body: SafeArea(child: pages[_tab]),
@@ -46,6 +53,7 @@ class _StudioHomeState extends ConsumerState<StudioHome> {
         selectedIndex: _tab,
         onDestinationSelected: (index) => setState(() => _tab = index),
         destinations: const [
+          NavigationDestination(icon: Icon(Icons.chat_bubble_outline), label: 'Chat'),
           NavigationDestination(icon: Icon(Icons.login), label: 'Login'),
           NavigationDestination(icon: Icon(Icons.folder), label: 'Projects'),
           NavigationDestination(icon: Icon(Icons.movie_creation), label: 'Create'),
@@ -54,6 +62,222 @@ class _StudioHomeState extends ConsumerState<StudioHome> {
       ),
     );
   }
+}
+
+class ChatStudioPage extends ConsumerStatefulWidget {
+  const ChatStudioPage({super.key});
+
+  @override
+  ConsumerState<ChatStudioPage> createState() => _ChatStudioPageState();
+}
+
+class _ChatStudioPageState extends ConsumerState<ChatStudioPage> {
+  final message = TextEditingController();
+  final messages = <Map<String, dynamic>>[];
+  bool loading = false;
+
+  @override
+  void dispose() {
+    message.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final text = message.text.trim();
+    if (text.isEmpty || loading) return;
+    setState(() {
+      messages.add({'role': 'user', 'text': text});
+      loading = true;
+    });
+    message.clear();
+    try {
+      final api = ref.read(apiProvider);
+      final chat = await api.chat(text);
+      final intent = chat['intent'] as String;
+      if (intent == 'image') {
+        final image = await api.generateImage(prompt: text, aspectRatio: '1:1');
+        setState(() => messages.add({
+              'role': 'assistant',
+              'text': chat['reply'],
+              'image': image,
+            }));
+      } else if (intent == 'video') {
+        final job = await api.generate(
+          prompt: text,
+          kind: 'text-to-video',
+          language: 'ar',
+          aspectRatio: '16:9',
+          duration: 5,
+        );
+        setState(() => messages.add({
+              'role': 'assistant',
+              'text': '${chat['reply']}\nJob: ${job['job_id']}',
+              'jobId': job['job_id'],
+            }));
+      } else {
+        setState(() => messages.add({'role': 'assistant', 'text': chat['reply']}));
+      }
+    } on DioException catch (error) {
+      if (mounted) _showError(context, error);
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    return Column(
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          child: const Text(
+            'استوديو المحادثة الذكي',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.all(16),
+            itemCount: messages.length + (loading ? 1 : 0),
+            itemBuilder: (context, index) {
+              if (index == messages.length) {
+                return const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: EdgeInsets.all(8),
+                    child: CircularProgressIndicator(),
+                  ),
+                );
+              }
+              final item = messages[index];
+              final assistant = item['role'] == 'assistant';
+              final image = item['image'] as Uint8List?;
+              return Align(
+                alignment: assistant ? Alignment.centerLeft : Alignment.centerRight,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: Card(
+                    color: assistant
+                        ? Theme.of(context).colorScheme.secondaryContainer
+                        : Theme.of(context).colorScheme.primaryContainer,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(item['text'] as String,
+                              textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr),
+                          if (image != null) ...[
+                            const SizedBox(height: 10),
+                            Image.memory(image, fit: BoxFit.contain),
+                          ],
+                          if (item['jobId'] != null)
+                            TextButton(
+                              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                                builder: (_) => JobChatPreviewPage(jobId: item['jobId'] as String),
+                              )),
+                              child: const Text('متابعة حالة الفيديو'),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: message,
+                  minLines: 1,
+                  maxLines: 4,
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) => _send(),
+                  decoration: const InputDecoration(
+                    hintText: 'اكتب طلباً: أنشئ صورة أو فيديو...',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filled(
+                onPressed: loading ? null : _send,
+                icon: const Icon(Icons.send),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class JobChatPreviewPage extends ConsumerStatefulWidget {
+  const JobChatPreviewPage({required this.jobId, super.key});
+  final String jobId;
+
+  @override
+  ConsumerState<JobChatPreviewPage> createState() => _JobChatPreviewPageState();
+}
+
+class _JobChatPreviewPageState extends ConsumerState<JobChatPreviewPage> {
+  Map<String, dynamic>? job;
+  Timer? poller;
+
+  @override
+  void initState() {
+    super.initState();
+    _poll();
+    poller = Timer.periodic(const Duration(seconds: 2), (_) => _poll());
+  }
+
+  Future<void> _poll() async {
+    try {
+      final result = await ref.read(apiProvider).getJob(widget.jobId);
+      if (!mounted) return;
+      setState(() => job = result);
+      if (result['status'] == 'completed' || result['status'] == 'failed') poller?.cancel();
+    } on DioException catch (error) {
+      poller?.cancel();
+      if (mounted) _showError(context, error);
+    }
+  }
+
+  @override
+  void dispose() {
+    poller?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('حالة المهمة')),
+        body: Center(
+          child: job == null
+              ? const CircularProgressIndicator()
+              : job!['video_id'] != null
+                  ? FilledButton(
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => PreviewPage(videoId: job!['video_id'] as String),
+                      )),
+                      child: const Text('معاينة ومشاركة الفيديو'),
+                    )
+                  : Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text('${job!['status']} · ${job!['stage']}',
+                          textAlign: TextAlign.center),
+                    ),
+        ),
+      );
 }
 
 class ProjectsPage extends ConsumerStatefulWidget {

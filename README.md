@@ -1,10 +1,10 @@
 # AI Video Studio API + APK
 
-منصة monorepo أولية قابلة للتشغيل لتجربة مسار توليد الفيديو من تطبيق Flutter إلى FastAPI. يعمل المسار الافتراضي محليًا بمزودات **mock** صريحة: يولّد الفيديو بطاقة عنوان MP4 حقيقية بواسطة FFmpeg، ويولّد TTS ملف WAV صامتًا للاختبار. هذا ليس نموذج توليد فيديو أو صوت ذكاء اصطناعي. واجهات المزودات الخارجية مدرجة كنقاط توسعة وإعدادات بيئية؛ يلزم تطوير/تركيب adapter خاص بكل مزود قبل أن تنتج مفاتيحه محتوى حقيقيًا.
+منصة monorepo لتوليد الصور والفيديو عبر واجهة محادثة احترافية وتطبيق Flutter وFastAPI. كل التوليد المحلي لا يتصل بأي API خارجي: يولّد FFmpeg مقاطع MP4 حقيقية من أوصاف النص، وتولّد حزمة PIL صور PNG بتصميمات محلية، ويستخدم Speech مسار WAV صامتًا للاختبار. لا توجد مفاتيح مزودين أو موصلات Hugging Face/OpenAI/Runway/ElevenLabs ضمن النسخة.
 
 ## المحتويات
 
-- `backend/`: FastAPI، Pydantic، SQLAlchemy، Alembic، Celery، PostgreSQL/SQLite، تسجيل دخول API key/JWT، وتوليد mock.
+- `backend/`: FastAPI، Pydantic، SQLAlchemy، Alembic، Celery، PostgreSQL/SQLite، تسجيل دخول API key/JWT، وشات وتوليد صور وفيديو محلي.
 - `mobile/`: تطبيق Flutter مع Riverpod وDio وHive وvideo_player وshare_plus وfile_picker.
 - `infra/docker-compose.yml`: API، عامل Celery، PostgreSQL، Redis، وMinIO مع تخزين artifacts في MinIO.
 - `scripts/`: تشغيل عينة، seed، وبناء APK.
@@ -61,7 +61,7 @@ curl -L http://localhost:8000/v1/videos/VIDEO_ID -o output.mp4
 
 `POST /v1/videos/generate` يعيد 202 و`job_id`؛ المهام تحفظ في PostgreSQL وتُنفذ عبر Celery/Redis أو FastAPI background worker في الوضع المحلي. يمكن تتبعها عبر `GET /v1/jobs/{id}` أو `GET /v1/jobs/{id}/events` (SSE). المسار: moderation → التخطيط → FFmpeg mock → QC → تخزين محلي/MinIO.
 
-واجهات متاحة: `POST /v1/videos/generate`, `GET /v1/jobs/{id}`, `GET /v1/jobs/{id}/events`, `GET /v1/videos/{id}`, `POST /v1/tts`, `POST /v1/transcribe`, `POST /v1/translate`, `POST /v1/edit`, `GET /v1/voices`, `GET /v1/languages`, `GET /v1/templates`, `GET /v1/video-kinds`, `POST/GET /v1/projects`, `POST/GET /v1/webhooks`, `POST /v1/auth/token`, و`GET /health`.
+واجهات متاحة: `POST /v1/chat`, `POST /v1/images/generate`, `POST /v1/videos/generate`, `GET /v1/jobs/{id}`, `GET /v1/jobs/{id}/events`, `GET /v1/videos/{id}`, `POST /v1/tts`, `POST /v1/transcribe`, `POST /v1/translate`, `POST /v1/edit`, `GET /v1/voices`, `GET /v1/languages`, `GET /v1/templates`, `GET /v1/video-kinds`, `POST/GET /v1/projects`, `POST/GET /v1/webhooks`, `POST /v1/auth/token`, و`GET /health`.
 
 نماذج تشغيلية وحدودها: التوليد mock ينتج بطاقة عنوان فقط مهما كان النوع؛ `kind` وlanguage registry قابلة للتوسعة. TTS mock ملف صامت، وSTT mock يرجع نتيجة فارغة مع تحذير. الترجمة mock تعيد النص الأصلي وتحذّر بذلك. FFmpeg edit يدعم merge/grayscale/denoise/subtitle overlay؛ `normalize` متاح لمصادر فيها مسار صوت. قوائم أنواع الفيديو واللهجات لا تعني أن كل مزود واقعي موصول. `source_url` و`image_url` و`music_url` لا تستورد ملفات بعيدة تلقائيًا (تقليلًا لمخاطر SSRF). راجع [حدود الميزات وخريطة التوسعة](docs/architecture.md).
 
@@ -69,7 +69,7 @@ curl -L http://localhost:8000/v1/videos/VIDEO_ID -o output.mp4
 
 ## تطبيق Flutter وبناء APK
 
-التطبيق يدعم المشاريع، وصف الفيديو، النوع واللغة واللهجة والنسبة والمدة، موافقة avatar الصريحة، حالة المهمة، معاينة الفيديو ومشاركة الرابط، وتعيين API Base URL وAPI Key. عنوان المحاكي الافتراضي `http://10.0.2.2:8000`؛ على جهاز فعلي استخدم عنوان IP للخادم.
+التطبيق يدعم محادثة احترافية لصياغة الطلبات وتشغيل توليد صورة أو فيديو محلي، بالإضافة إلى المشاريع، وصف الفيديو، النوع واللغة واللهجة والنسبة والمدة، موافقة avatar الصريحة، حالة المهمة، معاينة الفيديو ومشاركة الرابط، وتعيين API Base URL وAPI Key. عنوان المحاكي الافتراضي `http://10.0.2.2:8000`؛ على جهاز فعلي استخدم عنوان IP للخادم.
 
 يتطلب البناء المحلي Flutter stable وAndroid SDK/Java المناسبين:
 
@@ -90,9 +90,9 @@ curl -L http://localhost:8000/v1/videos/VIDEO_ID -o output.mp4
 
 يوقع workflow APK بعد البناء عند وجود keystore secret. لا تحفظ keystore أو كلمات المرور في Git. بدون هذه الأسرار ينتج CI APK تجريبيًا بمفتاح debug وليس بمفتاح نشر خاص.
 
-## الإعدادات ومفاتيح المزودين
+## الإعدادات والتوليد المحلي
 
-انسخ `.env.example` إلى `.env`. لا تضف مفاتيح حقيقية إلى المستودع. `GENERATION_PROVIDER` و`TTS_PROVIDER` افتراضيًا `mock`. إعدادات Runway/Pika/Luma/ElevenLabs/Azure/Google/Hugging Face أمثلة لحقن الأسرار، وليست تكاملات جاهزة: لا يوجد adapter خارجي مضمّن حاليًا. إضافة مزود تتطلب تنفيذ العقد في `backend/app/providers.py` وربطه بـ `get_video_provider()` أو `get_tts_provider()`، مع اختبار وثائق المزود. مكتبات المعالجة الإضافية (MoviePy/Pydub/Librosa/OpenCV/faster-whisper) اختيارية في `backend/requirements-media.txt` لتجنب تنزيل حزم ML ثقيلة عند التشغيل الافتراضي. يدعم التخزين S3-compatible عند ضبط `STORAGE_*`؛ Compose يجهز MinIO تلقائيًا.
+انسخ `.env.example` إلى `.env`. لا تضف مفاتيح حقيقية إلى المستودع. `GENERATION_PROVIDER` و`TTS_PROVIDER` افتراضيًا `local` ولا يستدعيان أي مزود خارجي. الصور المحلية تستخدم PIL، والفيديو المحلي يستخدم FFmpeg، ويحتاج Compose إلى هذه الحزم فقط داخل الحاوية. مكتبات المعالجة الإضافية (MoviePy/Pydub/Librosa/OpenCV/faster-whisper) اختيارية في `backend/requirements-media.txt` ولا تُستعمل افتراضيًا. يدعم التخزين S3-compatible عند ضبط `STORAGE_*`؛ Compose يجهز MinIO تلقائيًا.
 
 ## الاختبارات واستكشاف الأخطاء
 
