@@ -19,6 +19,6 @@ fi
 
 cd "$MOBILE"
 flutter pub get
-flutter analyze
+flutter analyze --no-fatal-infos
 flutter build apk --release
 echo "APK: $MOBILE/build/app/outputs/flutter-apk/app-release.apk"

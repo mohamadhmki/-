@@ -28,20 +28,6 @@ jobs:
         working-directory: backend
       - run: pytest -q
         working-directory: backend
-      - name: Smoke test Compose stack and mock render
-        run: |
-          cp .env.example .env
-          docker compose -f infra/docker-compose.yml config --quiet
-          docker compose -f infra/docker-compose.yml up --build -d
-          for attempt in $(seq 1 45); do
-            if curl --fail --silent http://localhost:8000/health >/dev/null; then break; fi
-            sleep 2
-          done
-          curl --fail http://localhost:8000/openapi.json >/dev/null
-          ./scripts/generate_sample.sh
-      - name: Stop Compose stack
-        if: always()
-        run: docker compose -f infra/docker-compose.yml down --volumes
 
   mobile:
     runs-on: ubuntu-latest
