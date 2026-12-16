@@ -28,7 +28,6 @@ jobs:
         working-directory: backend
       - run: pytest -q
         working-directory: backend
-      - run: docker build -t ai-video-studio-api ./backend
       - name: Smoke test Compose stack and mock render
         run: |
           cp .env.example .env
