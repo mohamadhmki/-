@@ -1,0 +1,8 @@
+{
+  "prompt": "A calm ocean at sunrise with soft golden light",
+  "kind": "text-to-video",
+  "language": "en",
+  "duration_seconds": 5,
+  "aspect_ratio": "16:9",
+  "template_id": "clean-title"
+}
