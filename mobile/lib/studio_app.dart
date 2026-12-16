@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -433,12 +432,10 @@ class _CreateVideoPageState extends ConsumerState<CreateVideoPage> {
   }
 
   Future<void> _pickSource() async {
-    final picked = await FilePicker.platform.pickFiles(type: FileType.media);
-    if (picked != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Source upload is not available in the local mock provider.'),
-      ));
-    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('Source upload is not enabled in local-only mode.'),
+    ));
   }
 
   @override
