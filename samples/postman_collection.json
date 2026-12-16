@@ -1,0 +1,37 @@
+{
+  "info": {
+    "name": "AI Video Studio API",
+    "_postman_id": "a9c5e93b-7f6d-4c54-9f62-03dc961798ad",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {"key": "baseUrl", "value": "http://localhost:8000"},
+    {"key": "apiKey", "value": ""}
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {"method": "GET", "url": "{{baseUrl}}/health"}
+    },
+    {
+      "name": "List languages",
+      "request": {
+        "method": "GET",
+        "header": [{"key": "X-API-Key", "value": "{{apiKey}}", "disabled": true}],
+        "url": "{{baseUrl}}/v1/languages"
+      }
+    },
+    {
+      "name": "Generate mock video",
+      "request": {
+        "method": "POST",
+        "header": [
+          {"key": "Content-Type", "value": "application/json"},
+          {"key": "X-API-Key", "value": "{{apiKey}}", "disabled": true}
+        ],
+        "body": {"mode": "raw", "raw": "{\"prompt\":\"A calm ocean at sunrise\",\"duration_seconds\":3,\"aspect_ratio\":\"16:9\"}"},
+        "url": "{{baseUrl}}/v1/videos/generate"
+      }
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+# Optional audio/video adapters; install on top of requirements.txt as needed.
+moviepy==2.1.2
+pydub==0.25.1
+librosa==0.10.2.post1
+opencv-python-headless==4.11.0.86
+faster-whisper==1.1.1
